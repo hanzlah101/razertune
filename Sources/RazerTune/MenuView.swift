@@ -1,0 +1,140 @@
+import ServiceManagement
+import SwiftUI
+
+struct MenuView: View {
+    @Environment(HeadsetManager.self) private var headset
+    @Environment(Updater.self) private var updater
+    @State private var launchAtLogin = SMAppService.mainApp.status == .enabled
+
+    var body: some View {
+        Form {
+            if let release = updater.available {
+                Section {
+                    LabeledContent {
+                        Button(updater.installing ? "Updating…" : "Update") { Task { await updater.install() } }
+                            .disabled(updater.installing)
+                    } label: {
+                        Label("RazerTune \(release.version)", systemImage: "arrow.down.circle")
+                        Text(updater.failed ? "Update failed. Try again." : "New version · app restarts")
+                    }
+                }
+            }
+
+            Section { status }
+
+            if headset.devices.count > 1 {
+                Section {
+                    Picker("Headset", selection: Binding(
+                        get: { headset.current?.identifier },
+                        set: { id in headset.devices.first { $0.identifier == id }.map(headset.connect) }
+                    )) {
+                        ForEach(headset.devices, id: \.identifier) { Text(headset.name(of: $0)).tag(Optional($0.identifier)) }
+                    }
+                }
+            }
+
+            if headset.phase == .ready {
+                if !headset.sources.isEmpty {
+                    Section("Connected To") {
+                        Picker("Connected To", selection: Binding(
+                            get: { headset.sources.first(where: \.active)?.address },
+                            set: { address in headset.sources.first { $0.address == address }.map(headset.switchSource) }
+                        )) {
+                            ForEach(headset.sources) { Label($0.name, systemImage: $0.symbol).tag(Optional($0.address)) }
+                        }
+                        .pickerStyle(.inline)
+                        .labelsHidden()
+                    }
+                }
+
+                Section {
+                    if let eq = headset.eq {
+                        Picker("Equalizer", selection: Binding(get: { eq }, set: headset.setEQ)) {
+                            ForEach(EQPreset.allCases) { Text($0.title).tag($0) }
+                        }
+                    }
+                    if let on = headset.gamingMode {
+                        Toggle(isOn: Binding(get: { on }, set: headset.setGamingMode)) {
+                            Text("Gaming Mode")
+                            Text("Lower audio latency")
+                        }
+                    }
+                    if let autoOff = headset.autoOff {
+                        Picker("Auto Power Off", selection: Binding(get: { autoOff }, set: headset.setAutoOff)) {
+                            ForEach(AutoPowerOff.allCases) { Text($0.title).tag($0) }
+                        }
+                    }
+                }
+            }
+
+            Section {
+                Toggle("Open at Login", isOn: $launchAtLogin)
+                    .onChange(of: launchAtLogin) { _, on in
+                        do { try on ? SMAppService.mainApp.register() : SMAppService.mainApp.unregister() }
+                        catch { launchAtLogin = SMAppService.mainApp.status == .enabled }
+                    }
+                LabeledContent {
+                    Button("Quit") { NSApp.terminate(nil) }.keyboardShortcut("q")
+                } label: {
+                    Text(["RazerTune \(updater.current)", headset.firmware.map { "Firmware \($0)" }].compactMap(\.self).joined(separator: " · "))
+                }
+            }
+        }
+        .formStyle(.grouped)
+        .scrollDisabled(true)
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(width: 320)
+    }
+
+    @ViewBuilder private var status: some View {
+        switch headset.phase {
+        case .bluetoothOff:
+            LabeledContent {} label: {
+                Label("Bluetooth Is Off", systemImage: "antenna.radiowaves.left.and.right.slash")
+                Text("Turn on Bluetooth to reach your headset.")
+            }
+        case .unauthorized:
+            LabeledContent {} label: {
+                Label("Bluetooth Access Needed", systemImage: "lock")
+                Text("Allow RazerTune in System Settings › Privacy & Security › Bluetooth.")
+            }
+        case .searching:
+            LabeledContent { ProgressView().controlSize(.small) } label: {
+                Label("Looking for Devices", systemImage: "headphones")
+                Text("Turn on your Razer headset.")
+            }
+        case .connecting, .waiting, .ready:
+            LabeledContent {
+                if let level = headset.battery {
+                    Label("\(level)%", systemImage: batterySymbol(level))
+                        .labelStyle(.titleAndIcon)
+                        .monospacedDigit()
+                } else if headset.phase == .connecting {
+                    ProgressView().controlSize(.small)
+                }
+            } label: {
+                Label(headset.currentName ?? "Razer Headset", systemImage: "headphones")
+                Text(subtitle)
+            }
+        }
+    }
+
+    private var subtitle: String {
+        switch headset.phase {
+        case .ready: headset.charging ? "Connected · Charging" : "Connected"
+        case .waiting: "Not connected · turn the headset on"
+        default: "Connecting…"
+        }
+    }
+
+    private func batterySymbol(_ level: Int) -> String {
+        if headset.charging { return "battery.100percent.bolt" }
+        return switch level {
+        case ..<13: "battery.0percent"
+        case ..<38: "battery.25percent"
+        case ..<63: "battery.50percent"
+        case ..<88: "battery.75percent"
+        default: "battery.100percent"
+        }
+    }
+}
