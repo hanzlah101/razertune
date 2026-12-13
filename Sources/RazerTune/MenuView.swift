@@ -21,14 +21,17 @@ struct MenuView: View {
                             }
                         }
                     } trailing: {
-                        switch updater.state {
-                        case .idle, .failed:
-                            Button("Update") { Task { await updater.download() } }
-                        case .downloading:
-                            Button("Downloading…") {}.disabled(true)
-                        case .ready:
-                            Button("Restart") { updater.restart() }.buttonStyle(.borderedProminent)
+                        Group {
+                            switch updater.state {
+                            case .idle, .failed:
+                                Button("Update") { Task { await updater.download() } }
+                            case .downloading:
+                                Button("Downloading…") {}.disabled(true)
+                            case .ready:
+                                Button("Restart") { updater.restart() }
+                            }
                         }
+                        .buttonStyle(.borderedProminent)
                     }
                 }
             }
@@ -212,12 +215,24 @@ struct MenuView: View {
 private struct Card<Content: View>: View {
     @ViewBuilder var content: Content
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) { content }
-            .padding(.horizontal, 10)
-            .background(.quinary, in: .rect(cornerRadius: 10)) // adaptive grey: faint white in dark mode, faint black in light
+    @ViewBuilder var body: some View {
+        let rows = VStack(alignment: .leading, spacing: 0) { content }.padding(.horizontal, 10)
+        if #available(macOS 26, *) {
+            // Concentric with the panel: radius = panel radius − the 12pt margin.
+            rows.background(cardFill, in: ConcentricRectangle(corners: .concentric(minimum: 8), isUniform: true))
+        } else {
+            rows.background(cardFill, in: .rect(cornerRadius: 10))
+        }
     }
+
 }
+
+/// Card fill: soft grey a step lighter than the panel in dark mode, faint grey in light mode.
+private let cardFill = Color(nsColor: NSColor(name: nil) { appearance in
+    appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+        ? NSColor(white: 1, alpha: 0.1)
+        : .quinaryLabelColor // v0.1.7 light-mode shade, which the user approved
+})
 
 /// One card row: label on the leading edge, control on the trailing edge.
 private struct Row<Label: View, Trailing: View>: View {
