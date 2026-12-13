@@ -7,11 +7,15 @@ cd "${0:A:h}"
 VERSION=${VERSION:-$(git describe --tags 2>/dev/null | sed 's/^v//' || true)}
 VERSION=${VERSION:-0.0.0}
 
-swift build -c release
+# Stamp the real SDK version into the binary. Some toolchains record the deployment target instead,
+# and AppKit then draws old-style (pre-macOS 26) controls.
+SDK=$(xcrun --show-sdk-version)
+LINK=(-Xlinker -platform_version -Xlinker macos -Xlinker 14.0 -Xlinker "$SDK")
+swift build -c release "${LINK[@]}"
 APP=RazerTune.app
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-cp "$(swift build -c release --show-bin-path)/RazerTune" "$APP/Contents/MacOS/"
+cp "$(swift build -c release "${LINK[@]}" --show-bin-path)/RazerTune" "$APP/Contents/MacOS/"
 cp Resources/Info.plist "$APP/Contents/"
 /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $VERSION" "$APP/Contents/Info.plist"
 cp Resources/AppIcon.icns Resources/MenuIcon.png Resources/MenuIcon@2x.png "$APP/Contents/Resources/"
