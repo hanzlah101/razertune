@@ -214,25 +214,24 @@ struct MenuView: View {
 /// A rounded group of rows, like a grouped-form section with a subtler fill.
 private struct Card<Content: View>: View {
     @ViewBuilder var content: Content
+    @Environment(\.colorScheme) private var scheme
+
+    /// Soft grey a step lighter than the panel in dark mode; the faint `.quinary` grey in light mode.
+    private var fill: AnyShapeStyle {
+        scheme == .dark ? AnyShapeStyle(.white.opacity(0.1)) : AnyShapeStyle(.quinary)
+    }
 
     @ViewBuilder var body: some View {
         let rows = VStack(alignment: .leading, spacing: 0) { content }.padding(.horizontal, 10)
         if #available(macOS 26, *) {
             // Concentric with the panel: radius = panel radius − the 12pt margin.
-            rows.background(cardFill, in: ConcentricRectangle(corners: .concentric(minimum: 8), isUniform: true))
+            rows.background(fill, in: ConcentricRectangle(corners: .concentric(minimum: 8), isUniform: true))
         } else {
-            rows.background(cardFill, in: .rect(cornerRadius: 10))
+            rows.background(fill, in: .rect(cornerRadius: 10))
         }
     }
 
 }
-
-/// Card fill: soft grey a step lighter than the panel in dark mode, faint grey in light mode.
-private let cardFill = Color(nsColor: NSColor(name: nil) { appearance in
-    appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-        ? NSColor(white: 1, alpha: 0.1)
-        : .quinaryLabelColor // v0.1.7 light-mode shade, which the user approved
-})
 
 /// One card row: label on the leading edge, control on the trailing edge.
 private struct Row<Label: View, Trailing: View>: View {
