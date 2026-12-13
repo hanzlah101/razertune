@@ -103,13 +103,11 @@ struct MenuView: View {
         }
         .formStyle(.grouped)
         .scrollContentBackground(.hidden) // let the menu panel's blur show through
-        .background(Color(nsColor: .windowBackgroundColor).opacity(0.5)) // tint the blur so text reads
+        .background(Color(nsColor: .windowBackgroundColor).opacity(0.2)) // light tint, keeps the blur visible
         .scrollDisabled(true)
         .fixedSize(horizontal: false, vertical: true)
-        // Grouped forms inset ~20pt (more at the top); trim to an even 8pt panel margin.
-        .padding(.horizontal, -12)
-        .padding(.top, -12)
-        .padding(.bottom, -12)
+        // Grouped forms inset ~20pt; trim to an even 12pt panel margin.
+        .padding(-8)
         .frame(width: 320)
     }
 
