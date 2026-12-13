@@ -7,19 +7,10 @@ struct MenuView: View {
     @State private var launchAtLogin = SMAppService.mainApp.status == .enabled
 
     var body: some View {
-        Form {
+        VStack(alignment: .leading, spacing: 10) {
             if let release = updater.available {
-                Section {
-                    LabeledContent {
-                        switch updater.state {
-                        case .idle, .failed:
-                            Button("Update") { Task { await updater.download() } }
-                        case .downloading:
-                            Button("Downloading…") {}.disabled(true)
-                        case .ready:
-                            Button("Restart") { updater.restart() }.buttonStyle(.borderedProminent)
-                        }
-                    } label: {
+                Card {
+                    Row {
                         HStack(spacing: 8) {
                             Image(systemName: updater.state == .idle || updater.state == .failed ? "arrow.down.circle" : "arrow.down.circle.fill")
                                 .font(.title3)
@@ -29,116 +20,127 @@ struct MenuView: View {
                                 Text(updateSubtitle).font(.subheadline).foregroundStyle(.secondary)
                             }
                         }
+                    } trailing: {
+                        switch updater.state {
+                        case .idle, .failed:
+                            Button("Update") { Task { await updater.download() } }
+                        case .downloading:
+                            Button("Downloading…") {}.disabled(true)
+                        case .ready:
+                            Button("Restart") { updater.restart() }.buttonStyle(.borderedProminent)
+                        }
                     }
                 }
             }
 
-            Section { status }
+            Card { status }
 
             if headset.devices.count > 1 {
-                Section {
-                    Picker("Headset", selection: Binding(
-                        get: { headset.current?.identifier },
-                        set: { id in if let p = headset.devices.first(where: { $0.identifier == id }) { headset.connect(p) } }
-                    )) {
-                        ForEach(headset.devices, id: \.identifier) { Text(headset.name(of: $0)).tag(Optional($0.identifier)) }
+                Card {
+                    Row("Headset") {
+                        Picker("Headset", selection: Binding(
+                            get: { headset.current?.identifier },
+                            set: { id in if let p = headset.devices.first(where: { $0.identifier == id }) { headset.connect(p) } }
+                        )) {
+                            ForEach(headset.devices, id: \.identifier) { Text(headset.name(of: $0)).tag(Optional($0.identifier)) }
+                        }
+                        .labelsHidden()
+                        .fixedSize()
                     }
                 }
             }
 
             if headset.phase == .ready {
                 if !headset.sources.isEmpty {
-                    Section {
+                    Text("Devices").font(.headline).padding(.horizontal, 10).padding(.top, 2)
+                    Card {
                         ForEach(headset.sources) { source in
-                            LabeledContent {
-                                Button(headset.switchingTo == source.id ? "Connecting…" : source.active ? "Connected" : "Connect") {
-                                    headset.switchSource(to: source)
-                                }
-                                .disabled(source.active || headset.switchingTo != nil)
-                            } label: {
+                            if source.id != headset.sources.first?.id { Divider() }
+                            Row {
                                 Label {
                                     Text(source.name).lineLimit(1).help(source.name)
                                 } icon: {
                                     Image(systemName: source.symbol).frame(width: 20) // align names despite icon widths
                                 }
+                            } trailing: {
+                                Button(headset.switchingTo == source.id ? "Connecting…" : source.active ? "Connected" : "Connect") {
+                                    headset.switchSource(to: source)
+                                }
+                                .disabled(source.active || headset.switchingTo != nil)
                             }
                         }
-                    } header: {
-                        Text("Devices").padding(.top, -16) // macOS has no compact section spacing
                     }
                 }
 
-                Section {
+                Card {
                     if let eq = headset.eq {
-                        Picker("Equalizer", selection: Binding(get: { eq }, set: { headset.setEQ($0) })) {
-                            ForEach(EQPreset.allCases) { Text($0.title).tag($0) }
+                        Row("Equalizer") {
+                            Picker("Equalizer", selection: Binding(get: { eq }, set: { headset.setEQ($0) })) {
+                                ForEach(EQPreset.allCases) { Text($0.title).tag($0) }
+                            }
+                            .labelsHidden()
+                            .fixedSize()
                         }
                     }
                     if let on = headset.gamingMode {
-                        Toggle(isOn: Binding(get: { on }, set: { headset.setGamingMode($0) })) {
-                            Text("Gaming Mode")
-                            Text("Lower audio latency")
+                        Divider()
+                        Row {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Gaming Mode")
+                                Text("Lower audio latency").font(.subheadline).foregroundStyle(.secondary)
+                            }
+                        } trailing: {
+                            Toggle("Gaming Mode", isOn: Binding(get: { on }, set: { headset.setGamingMode($0) }))
+                                .labelsHidden()
+                                .toggleStyle(.switch) .controlSize(.mini)
                         }
                     }
                     if let autoOff = headset.autoOff {
-                        Picker("Auto Power Off", selection: Binding(get: { autoOff }, set: { headset.setAutoOff($0) })) {
-                            ForEach(AutoPowerOff.allCases) { Text($0.title).tag($0) }
+                        Divider()
+                        Row("Auto Power Off") {
+                            Picker("Auto Power Off", selection: Binding(get: { autoOff }, set: { headset.setAutoOff($0) })) {
+                                ForEach(AutoPowerOff.allCases) { Text($0.title).tag($0) }
+                            }
+                            .labelsHidden()
+                            .fixedSize()
                         }
                     }
                 }
             }
 
-            Section {
-                Toggle("Open at Login", isOn: $launchAtLogin)
-                    .onChange(of: launchAtLogin) { _, on in
-                        do { try on ? SMAppService.mainApp.register() : SMAppService.mainApp.unregister() }
-                        catch { launchAtLogin = SMAppService.mainApp.status == .enabled }
-                    }
-                LabeledContent {
+            Card {
+                Row("Open at Login") {
+                    Toggle("Open at Login", isOn: $launchAtLogin)
+                        .labelsHidden()
+                        .toggleStyle(.switch) .controlSize(.mini)
+                        .onChange(of: launchAtLogin) { _, on in
+                            do { try on ? SMAppService.mainApp.register() : SMAppService.mainApp.unregister() }
+                            catch { launchAtLogin = SMAppService.mainApp.status == .enabled }
+                        }
+                }
+                Divider()
+                Row("RazerTune \(updater.current)") {
                     Button("Quit") { NSApp.terminate(nil) }.keyboardShortcut("q")
-                } label: {
-                    Text("RazerTune \(updater.current)")
                 }
             }
         }
-        .formStyle(.grouped)
-        .scrollContentBackground(.hidden) // let the menu panel's blur show through
-        .background(Color(nsColor: .windowBackgroundColor).opacity(0.2)) // light tint, keeps the blur visible
-        .scrollDisabled(true)
-        .fixedSize(horizontal: false, vertical: true)
-        // Grouped forms inset ~20pt; trim to an even 12pt panel margin.
-        .padding(-8)
+        .padding(12)
         .frame(width: 320)
+        .background(Color(nsColor: .windowBackgroundColor).opacity(0.2)) // light tint, keeps the panel blur visible
     }
 
     @ViewBuilder private var status: some View {
         switch headset.phase {
         case .bluetoothOff:
-            LabeledContent {} label: {
-                Label("Bluetooth Is Off", systemImage: "antenna.radiowaves.left.and.right.slash")
-                Text("Turn on Bluetooth to reach your headset.")
-            }
+            Row { header("Bluetooth Is Off", "Turn on Bluetooth to reach your headset.", symbol: "antenna.radiowaves.left.and.right.slash") }
         case .unauthorized:
-            LabeledContent {} label: {
-                Label("Bluetooth Access Needed", systemImage: "lock")
-                Text("Allow RazerTune in System Settings › Privacy & Security › Bluetooth.")
-            }
+            Row { header("Bluetooth Access Needed", "Allow RazerTune in System Settings › Privacy & Security › Bluetooth.", symbol: "lock") }
         case .searching:
-            LabeledContent { ProgressView().controlSize(.small) } label: {
-                Label("Looking for Devices", systemImage: "headphones")
-                Text("Turn on your Razer headset.")
+            Row { header("Looking for Devices", "Turn on your Razer headset.", symbol: "headphones") } trailing: {
+                ProgressView().controlSize(.small)
             }
         case .connecting, .waiting, .ready:
-            LabeledContent {
-                if let level = headset.battery {
-                    Label("\(level)%", systemImage: batterySymbol(level))
-                        .labelStyle(.titleAndIcon)
-                        .monospacedDigit()
-                        .foregroundStyle(.secondary)
-                } else if headset.phase == .connecting {
-                    ProgressView().controlSize(.small)
-                }
-            } label: {
+            Row {
                 HStack(spacing: 8) {
                     Image(systemName: "headphones")
                         .font(.title2)
@@ -153,6 +155,25 @@ struct MenuView: View {
                         }
                     }
                 }
+            } trailing: {
+                if let level = headset.battery {
+                    Label("\(level)%", systemImage: batterySymbol(level))
+                        .labelStyle(.titleAndIcon)
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
+                } else if headset.phase == .connecting {
+                    ProgressView().controlSize(.small)
+                }
+            }
+        }
+    }
+
+    private func header(_ title: String, _ detail: String, symbol: String) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: symbol).font(.title2).foregroundStyle(.tint)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.headline)
+                Text(detail).font(.subheadline).foregroundStyle(.secondary)
             }
         }
     }
@@ -184,4 +205,39 @@ struct MenuView: View {
         default: "battery.100percent"
         }
     }
+}
+
+/// A rounded group of rows, like a grouped-form section but with a darker fill that reads on the blurred panel.
+private struct Card<Content: View>: View {
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) { content }
+            .padding(.horizontal, 10)
+            .background(.black.opacity(0.22), in: .rect(cornerRadius: 10))
+    }
+}
+
+/// One card row: label on the leading edge, control on the trailing edge.
+private struct Row<Label: View, Trailing: View>: View {
+    @ViewBuilder var label: Label
+    @ViewBuilder var trailing: Trailing
+
+    var body: some View {
+        HStack(spacing: 8) {
+            label
+            Spacer(minLength: 8)
+            trailing
+        }
+        .frame(minHeight: 24)
+        .padding(.vertical, 8)
+    }
+}
+
+extension Row where Trailing == EmptyView {
+    init(@ViewBuilder label: () -> Label) { self.init(label: label, trailing: { EmptyView() }) }
+}
+
+extension Row where Label == Text {
+    init(_ title: String, @ViewBuilder trailing: () -> Trailing) { self.init(label: { Text(title) }, trailing: trailing) }
 }
