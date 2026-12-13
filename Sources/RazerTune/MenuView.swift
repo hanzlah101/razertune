@@ -228,7 +228,7 @@ private struct Card<Content: View>: View {
 
     /// Soft grey a step lighter than the panel in dark mode; the faint `.quinary` grey in light mode.
     private var fill: AnyShapeStyle {
-        scheme == .dark ? AnyShapeStyle(.white.opacity(0.075)) : AnyShapeStyle(.quinary)
+        scheme == .dark ? AnyShapeStyle(.white.opacity(0.1)) : AnyShapeStyle(.quinary)
     }
 
     @ViewBuilder var body: some View {
