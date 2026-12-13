@@ -30,7 +30,7 @@ func menuRenders(state: String) throws {
     default: h.phase = .searching
     }
 
-    let view = NSHostingView(rootView: MenuView().environment(h).environment(u).background(Color(white: 0.17))) // stands in for the panel blur
+    let view = NSHostingView(rootView: MenuView().environment(h).environment(u).background(Color(white: 0.24))) // stands in for the panel blur
     let window = NSWindow(contentRect: .zero, styleMask: [.borderless], backing: .buffered, defer: false)
     window.contentView = view
     view.layoutSubtreeIfNeeded()

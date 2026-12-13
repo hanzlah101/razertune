@@ -126,6 +126,7 @@ struct MenuView: View {
         }
         .padding(12)
         .frame(width: 320)
+        .fixedSize(horizontal: false, vertical: true) // size the panel to the content so the bottom margin isn't clipped
         .background(Color(nsColor: .windowBackgroundColor).opacity(0.2)) // light tint, keeps the panel blur visible
     }
 
@@ -207,14 +208,14 @@ struct MenuView: View {
     }
 }
 
-/// A rounded group of rows, like a grouped-form section but with a darker fill that reads on the blurred panel.
+/// A rounded group of rows, like a grouped-form section with a subtler fill.
 private struct Card<Content: View>: View {
     @ViewBuilder var content: Content
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) { content }
             .padding(.horizontal, 10)
-            .background(.black.opacity(0.22), in: .rect(cornerRadius: 10))
+            .background(.quinary, in: .rect(cornerRadius: 10)) // adaptive grey: faint white in dark mode, faint black in light
     }
 }
 
