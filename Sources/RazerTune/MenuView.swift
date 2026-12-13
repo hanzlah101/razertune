@@ -11,11 +11,24 @@ struct MenuView: View {
             if let release = updater.available {
                 Section {
                     LabeledContent {
-                        Button(updater.installing ? "Updating…" : "Update") { Task { await updater.install() } }
-                            .disabled(updater.installing)
+                        switch updater.state {
+                        case .idle, .failed:
+                            Button("Update") { Task { await updater.download() } }
+                        case .downloading:
+                            Button("Downloading…") {}.disabled(true)
+                        case .ready:
+                            Button("Restart") { updater.restart() }.buttonStyle(.borderedProminent)
+                        }
                     } label: {
-                        Label("RazerTune \(release.version)", systemImage: "arrow.down.circle")
-                        Text(updater.failed ? "Update failed. Try again." : "New version · app restarts")
+                        HStack(spacing: 8) {
+                            Image(systemName: updater.state == .idle || updater.state == .failed ? "arrow.down.circle" : "arrow.down.circle.fill")
+                                .font(.title3)
+                                .foregroundStyle(.tint)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("RazerTune \(release.version)")
+                                Text(updateSubtitle).font(.subheadline).foregroundStyle(.secondary)
+                            }
+                        }
                     }
                 }
             }
@@ -35,7 +48,7 @@ struct MenuView: View {
 
             if headset.phase == .ready {
                 if !headset.sources.isEmpty {
-                    Section("Devices") {
+                    Section {
                         ForEach(headset.sources) { source in
                             LabeledContent {
                                 Button(headset.switchingTo == source.id ? "Connecting…" : source.active ? "Connected" : "Connect") {
@@ -50,6 +63,8 @@ struct MenuView: View {
                                 }
                             }
                         }
+                    } header: {
+                        Text("Devices").padding(.top, -16) // macOS has no compact section spacing
                     }
                 }
 
@@ -126,20 +141,30 @@ struct MenuView: View {
                     ProgressView().controlSize(.small)
                 }
             } label: {
-                Label {
-                    Text(headset.currentName ?? "Razer Headset").font(.headline)
-                    HStack(spacing: 4) {
-                        Image(systemName: "circle.fill")
-                            .font(.system(size: 7))
-                            .foregroundStyle(headset.phase == .ready ? .green : headset.phase == .waiting ? .gray : .orange)
-                        Text(subtitle)
-                    }
-                } icon: {
+                HStack(spacing: 8) {
                     Image(systemName: "headphones")
                         .font(.title2)
                         .foregroundStyle(.tint)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(headset.currentName ?? "Razer Headset").font(.headline)
+                        HStack(spacing: 4) {
+                            Image(systemName: "circle.fill")
+                                .font(.system(size: 7))
+                                .foregroundStyle(headset.phase == .ready ? .green : headset.phase == .waiting ? .gray : .orange)
+                            Text(subtitle).font(.subheadline).foregroundStyle(.secondary)
+                        }
+                    }
                 }
             }
+        }
+    }
+
+    private var updateSubtitle: String {
+        switch updater.state {
+        case .idle: "New version available"
+        case .downloading: "Downloading…"
+        case .ready: "Restart to finish updating"
+        case .failed: "Update failed. Try again."
         }
     }
 

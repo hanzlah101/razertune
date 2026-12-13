@@ -14,8 +14,8 @@ final class Updater {
     static let latestURL = URL(string: "https://api.github.com/repos/hanzlah101/razertune/releases/latest")!
     let current = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
     var available: Release?
-    var installing = false
-    var failed = false
+    enum State: Equatable { case idle, downloading, ready(URL), failed }
+    var state = State.idle
 
     /// `checks: false` builds an inert instance for UI snapshots.
     init(checks: Bool = true) {
@@ -35,33 +35,43 @@ final class Updater {
     func check() async {
         guard let (data, _) = try? await URLSession.shared.data(from: Self.latestURL),
               let release = try? JSONDecoder().decode(Release.self, from: data),
-              Self.isNewer(release.version, than: current) else { return }
+              Self.isNewer(release.version, than: current),
+              release.tag_name != available?.tag_name else { return }
         available = release
+        state = .idle
     }
 
-    /// Downloads the release zip, verifies its signature, replaces this app bundle, and relaunches.
-    func install() async {
+    /// Downloads the release zip, unpacks it and verifies its signature; nothing is replaced yet.
+    func download() async {
         guard let asset = available?.assets.first(where: { $0.name.hasSuffix(".zip") }) else { return }
-        installing = true
-        failed = false
+        state = .downloading
         do {
             let (zip, _) = try await URLSession.shared.download(from: asset.browser_download_url)
-            let app = Bundle.main.bundleURL
-            try await Task.detached { try Self.replace(app, withAppIn: zip) }.value
-            try Self.run("/bin/sh", "-c", "sleep 1; /usr/bin/open \"$0\"", app.path)
-            NSApp.terminate(nil)
+            state = .ready(try await Task.detached { try Self.unpack(zip) }.value)
         } catch {
-            installing = false
-            failed = true
+            state = .failed
         }
     }
 
-    nonisolated static func replace(_ app: URL, withAppIn zip: URL) throws {
+    /// Swaps the downloaded build in for this app bundle and relaunches it.
+    func restart() {
+        guard case .ready(let new) = state else { return }
+        do {
+            let app = Bundle.main.bundleURL
+            _ = try FileManager.default.replaceItemAt(app, withItemAt: new)
+            try Self.run("/bin/sh", "-c", "sleep 1; /usr/bin/open \"$0\"", app.path)
+            NSApp.terminate(nil)
+        } catch {
+            state = .failed
+        }
+    }
+
+    nonisolated static func unpack(_ zip: URL) throws -> URL {
         let dir = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         try run("/usr/bin/ditto", "-x", "-k", zip.path, dir.path, wait: true)
         let new = dir.appending(path: "RazerTune.app")
         try run("/usr/bin/codesign", "--verify", "--deep", "--strict", new.path, wait: true)
-        _ = try FileManager.default.replaceItemAt(app, withItemAt: new)
+        return new
     }
 
     nonisolated static func run(_ tool: String, _ args: String..., wait: Bool = false) throws {
