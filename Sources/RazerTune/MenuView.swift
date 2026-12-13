@@ -26,7 +26,7 @@ struct MenuView: View {
                 Section {
                     Picker("Headset", selection: Binding(
                         get: { headset.current?.identifier },
-                        set: { id in headset.devices.first { $0.identifier == id }.map(headset.connect) }
+                        set: { id in if let p = headset.devices.first(where: { $0.identifier == id }) { headset.connect(p) } }
                     )) {
                         ForEach(headset.devices, id: \.identifier) { Text(headset.name(of: $0)).tag(Optional($0.identifier)) }
                     }
@@ -38,7 +38,7 @@ struct MenuView: View {
                     Section("Connected To") {
                         Picker("Connected To", selection: Binding(
                             get: { headset.sources.first(where: \.active)?.address },
-                            set: { address in headset.sources.first { $0.address == address }.map(headset.switchSource) }
+                            set: { address in if let s = headset.sources.first(where: { $0.address == address }) { headset.switchSource(to: s) } }
                         )) {
                             ForEach(headset.sources) { Label($0.name, systemImage: $0.symbol).tag(Optional($0.address)) }
                         }
@@ -49,18 +49,18 @@ struct MenuView: View {
 
                 Section {
                     if let eq = headset.eq {
-                        Picker("Equalizer", selection: Binding(get: { eq }, set: headset.setEQ)) {
+                        Picker("Equalizer", selection: Binding(get: { eq }, set: { headset.setEQ($0) })) {
                             ForEach(EQPreset.allCases) { Text($0.title).tag($0) }
                         }
                     }
                     if let on = headset.gamingMode {
-                        Toggle(isOn: Binding(get: { on }, set: headset.setGamingMode)) {
+                        Toggle(isOn: Binding(get: { on }, set: { headset.setGamingMode($0) })) {
                             Text("Gaming Mode")
                             Text("Lower audio latency")
                         }
                     }
                     if let autoOff = headset.autoOff {
-                        Picker("Auto Power Off", selection: Binding(get: { autoOff }, set: headset.setAutoOff)) {
+                        Picker("Auto Power Off", selection: Binding(get: { autoOff }, set: { headset.setAutoOff($0) })) {
                             ForEach(AutoPowerOff.allCases) { Text($0.title).tag($0) }
                         }
                     }
