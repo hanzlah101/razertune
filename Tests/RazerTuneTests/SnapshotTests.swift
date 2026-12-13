@@ -4,7 +4,7 @@ import Testing
 @testable import RazerTune
 
 /// Renders the menu with sample state. Set SNAPSHOT_DIR to also write PNGs for eyeballing.
-@MainActor @Test(arguments: ["ready", "switching", "waiting", "searching", "update", "update-ready"])
+@MainActor @Test(arguments: ["ready", "switching", "waiting", "searching", "update", "update-downloading", "update-ready"])
 func menuRenders(state: String) throws {
     let h = HeadsetManager(bluetooth: false)
     let u = Updater(checks: false)
@@ -23,10 +23,11 @@ func menuRenders(state: String) throws {
         ]
         if state == "switching" { h.switchingTo = h.sources[1].id }
     case "waiting": h.phase = .waiting
-    case "update", "update-ready":
+    case "update", "update-downloading", "update-ready":
+        if state == "update-downloading" { u.state = .downloading }
         if state == "update-ready" { u.state = .ready(URL(filePath: "/tmp")) }
         h.phase = .waiting
-        u.available = Updater.Release(tag_name: "v9.0.0", assets: [])
+        u.available = Updater.Release(tag_name: "v0.1.10", assets: [])
     default: h.phase = .searching
     }
 

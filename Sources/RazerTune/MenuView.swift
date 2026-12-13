@@ -8,37 +8,9 @@ struct MenuView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            if let release = updater.available {
-                Card {
-                    Row {
-                        HStack(spacing: 8) {
-                            Image(systemName: updater.state == .idle || updater.state == .failed ? "arrow.down.circle" : "arrow.down.circle.fill")
-                                .font(.title3)
-                                .foregroundStyle(.tint)
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text("RazerTune \(release.version)")
-                                Text(updateSubtitle).font(.subheadline).foregroundStyle(.secondary)
-                            }
-                        }
-                    } trailing: {
-                        Group {
-                            switch updater.state {
-                            case .idle, .failed:
-                                Button("Update") { Task { await updater.download() } }
-                            case .downloading:
-                                Button("Downloading…") {}.disabled(true)
-                            case .ready:
-                                Button("Restart") { updater.restart() }
-                            }
-                        }
-                        .buttonStyle(.borderedProminent)
-                    }
-                }
-            }
-
             // Headset header: plain, with a hairline under it instead of a card.
             VStack(spacing: 0) {
-                status.padding(.horizontal, 10)
+                status
                 Divider()
             }
 
@@ -130,6 +102,36 @@ struct MenuView: View {
                     Button("Quit") { NSApp.terminate(nil) }.keyboardShortcut("q")
                 }
             }
+            if let release = updater.available {
+                // Update row: plain like the headset header, with a hairline above.
+                VStack(spacing: 0) {
+                    Divider()
+                    Row {
+                        HStack(spacing: 8) {
+                            Image(systemName: updater.state == .idle || updater.state == .failed ? "arrow.down.circle" : "arrow.down.circle.fill")
+                                .font(.title3)
+                                .foregroundStyle(.tint)
+                                .frame(width: 26)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("RazerTune \(release.version)").lineLimit(1).fixedSize()
+                                Text(updateSubtitle).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+                            }
+                        }
+                    } trailing: {
+                        Group {
+                            switch updater.state {
+                            case .idle, .failed:
+                                Button("Update") { Task { await updater.download() } }
+                            case .downloading:
+                                Button("Update") {}.disabled(true) // subtitle says "Downloading…"; keeps the button width steady
+                            case .ready:
+                                Button("Restart") { updater.restart() }
+                            }
+                        }
+                        .buttonStyle(.borderedProminent)
+                    }
+                }
+            }
         }
         .padding(12)
         .frame(width: 320)
@@ -138,7 +140,6 @@ struct MenuView: View {
             // No fade when the panel closes; it should vanish instantly like a menu.
             NSApp.windows.forEach { $0.animationBehavior = .none }
         }
-        .background(Color(nsColor: .windowBackgroundColor).opacity(0.2)) // light tint, keeps the panel blur visible
     }
 
     @ViewBuilder private var status: some View {
@@ -157,6 +158,7 @@ struct MenuView: View {
                     Image(systemName: "headphones")
                         .font(.title2)
                         .foregroundStyle(.tint)
+                        .frame(width: 26)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(headset.currentName ?? "Razer Headset").font(.headline)
                         HStack(spacing: 4) {
@@ -182,7 +184,7 @@ struct MenuView: View {
 
     private func header(_ title: String, _ detail: String, symbol: String) -> some View {
         HStack(spacing: 8) {
-            Image(systemName: symbol).font(.title2).foregroundStyle(.tint)
+            Image(systemName: symbol).font(.title2).foregroundStyle(.tint).frame(width: 26)
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.headline)
                 Text(detail).font(.subheadline).foregroundStyle(.secondary)
@@ -192,10 +194,10 @@ struct MenuView: View {
 
     private var updateSubtitle: String {
         switch updater.state {
-        case .idle: "New version available"
+        case .idle: "New version"
         case .downloading: "Downloading…"
-        case .ready: "Restart to finish updating"
-        case .failed: "Update failed. Try again."
+        case .ready: "Ready to install"
+        case .failed: "Download failed"
         }
     }
 
@@ -226,7 +228,7 @@ private struct Card<Content: View>: View {
 
     /// Soft grey a step lighter than the panel in dark mode; the faint `.quinary` grey in light mode.
     private var fill: AnyShapeStyle {
-        scheme == .dark ? AnyShapeStyle(.white.opacity(0.2)) : AnyShapeStyle(.quinary)
+        scheme == .dark ? AnyShapeStyle(.white.opacity(0.26)) : AnyShapeStyle(.quinary)
     }
 
     @ViewBuilder var body: some View {
