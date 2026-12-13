@@ -56,6 +56,6 @@ func menuRenders(state: String) throws {
     #expect(h.switchingTo == mac.id)
     let done = [SourceDevice(address: [1], name: "Phone", active: false), SourceDevice(address: [2], name: "Mac", active: true)]
     h.updateSources(done)
-    #expect(h.sources == done)
+    #expect(h.sources == done.reversed()) // sorted by name, whatever order the headset sends
     #expect(h.switchingTo == nil)
 }

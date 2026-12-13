@@ -124,7 +124,11 @@ final class HeadsetManager: NSObject {
             switchingTo = nil
             switchTimeout?.cancel()
         }
-        sources = list
+        // The headset reorders by recency; sort by name so rows never jump around.
+        sources = list.sorted {
+            let order = $0.name.localizedStandardCompare($1.name)
+            return order == .orderedSame ? $0.address.lexicographicallyPrecedes($1.address) : order == .orderedAscending
+        }
     }
 
     private func send(_ cmd: RazerBLE.Command, _ payload: [UInt8]) async -> Bool {

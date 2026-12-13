@@ -38,12 +38,10 @@ struct MenuView: View {
                     Section("Devices") {
                         ForEach(headset.sources) { source in
                             LabeledContent {
-                                if headset.switchingTo == source.id {
-                                    ProgressView().controlSize(.small)
-                                } else {
-                                    Button(source.active ? "Connected" : "Connect") { headset.switchSource(to: source) }
-                                        .disabled(source.active || headset.switchingTo != nil)
+                                Button(headset.switchingTo == source.id ? "Connecting…" : source.active ? "Connected" : "Connect") {
+                                    headset.switchSource(to: source)
                                 }
+                                .disabled(source.active || headset.switchingTo != nil)
                             } label: {
                                 Label {
                                     Text(source.name).lineLimit(1).help(source.name)
@@ -90,10 +88,13 @@ struct MenuView: View {
         }
         .formStyle(.grouped)
         .scrollContentBackground(.hidden) // let the menu panel's blur show through
-        .contentMargins(.horizontal, 4, for: .scrollContent)
-        .contentMargins(.vertical, 0, for: .scrollContent)
+        .background(Color(nsColor: .windowBackgroundColor).opacity(0.5)) // tint the blur so text reads
         .scrollDisabled(true)
         .fixedSize(horizontal: false, vertical: true)
+        // Grouped forms inset ~20pt (more at the top); trim to an even 8pt panel margin.
+        .padding(.horizontal, -12)
+        .padding(.top, -12)
+        .padding(.bottom, -12)
         .frame(width: 320)
     }
 
