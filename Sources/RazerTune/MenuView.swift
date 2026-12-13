@@ -38,14 +38,15 @@ struct MenuView: View {
                     Section("Devices") {
                         ForEach(headset.sources) { source in
                             LabeledContent {
-                                if source.active {
-                                    Text("Connected").foregroundStyle(.secondary)
+                                if headset.switchingTo == source.id {
+                                    ProgressView().controlSize(.small)
                                 } else {
-                                    Button("Connect") { headset.switchSource(to: source) }
+                                    Button(source.active ? "Connected" : "Connect") { headset.switchSource(to: source) }
+                                        .disabled(source.active || headset.switchingTo != nil)
                                 }
                             } label: {
                                 Label {
-                                    Text(source.name)
+                                    Text(source.name).lineLimit(1).help(source.name)
                                 } icon: {
                                     Image(systemName: source.symbol).frame(width: 20) // align names despite icon widths
                                 }
@@ -88,9 +89,9 @@ struct MenuView: View {
             }
         }
         .formStyle(.grouped)
-        // Opaque like System Settings; the default see-through panel is unreadable over busy windows.
-        .scrollContentBackground(.hidden)
-        .background(Color(nsColor: .windowBackgroundColor))
+        .scrollContentBackground(.hidden) // let the menu panel's blur show through
+        .contentMargins(.horizontal, 4, for: .scrollContent)
+        .contentMargins(.vertical, 0, for: .scrollContent)
         .scrollDisabled(true)
         .fixedSize(horizontal: false, vertical: true)
         .frame(width: 320)
@@ -119,12 +120,24 @@ struct MenuView: View {
                     Label("\(level)%", systemImage: batterySymbol(level))
                         .labelStyle(.titleAndIcon)
                         .monospacedDigit()
+                        .foregroundStyle(.secondary)
                 } else if headset.phase == .connecting {
                     ProgressView().controlSize(.small)
                 }
             } label: {
-                Label(headset.currentName ?? "Razer Headset", systemImage: "headphones")
-                Text(subtitle)
+                Label {
+                    Text(headset.currentName ?? "Razer Headset").font(.headline)
+                    HStack(spacing: 4) {
+                        Image(systemName: "circle.fill")
+                            .font(.system(size: 7))
+                            .foregroundStyle(headset.phase == .ready ? .green : headset.phase == .waiting ? .gray : .orange)
+                        Text(subtitle)
+                    }
+                } icon: {
+                    Image(systemName: "headphones")
+                        .font(.title2)
+                        .foregroundStyle(.tint)
+                }
             }
         }
     }

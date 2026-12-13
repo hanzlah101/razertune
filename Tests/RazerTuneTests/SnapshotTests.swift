@@ -4,13 +4,13 @@ import Testing
 @testable import RazerTune
 
 /// Renders the menu with sample state. Set SNAPSHOT_DIR to also write PNGs for eyeballing.
-@MainActor @Test(arguments: ["ready", "waiting", "searching", "update"])
+@MainActor @Test(arguments: ["ready", "switching", "waiting", "searching", "update"])
 func menuRenders(state: String) throws {
     let h = HeadsetManager(bluetooth: false)
     let u = Updater(checks: false)
     h.currentName = "Barracuda X"
     switch state {
-    case "ready":
+    case "ready", "switching":
         h.phase = .ready
         h.battery = 82
         h.eq = .game
@@ -21,6 +21,7 @@ func menuRenders(state: String) throws {
             SourceDevice(address: [6, 5, 4, 3, 2, 1], name: "Hanzlah’s MacBook Air", active: false),
             SourceDevice(address: [6, 5, 4, 3, 2, 2], name: "Pixel 6", active: false),
         ]
+        if state == "switching" { h.switchingTo = h.sources[1].id }
     case "waiting": h.phase = .waiting
     case "update":
         h.phase = .waiting
@@ -28,7 +29,7 @@ func menuRenders(state: String) throws {
     default: h.phase = .searching
     }
 
-    let view = NSHostingView(rootView: MenuView().environment(h).environment(u))
+    let view = NSHostingView(rootView: MenuView().environment(h).environment(u).background(Color(white: 0.17))) // stands in for the panel blur
     let window = NSWindow(contentRect: .zero, styleMask: [.borderless], backing: .buffered, defer: false)
     window.contentView = view
     view.layoutSubtreeIfNeeded()
@@ -42,4 +43,19 @@ func menuRenders(state: String) throws {
     let rep = try #require(view.bitmapImageRepForCachingDisplay(in: view.bounds))
     view.cacheDisplay(in: view.bounds, to: rep)
     try rep.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: "\(dir)/menu-\(state).png"))
+}
+
+@MainActor @Test func switchHoldsListUntilConfirmed() {
+    let h = HeadsetManager(bluetooth: false)
+    let phone = SourceDevice(address: [1], name: "Phone", active: true)
+    let mac = SourceDevice(address: [2], name: "Mac", active: false)
+    h.sources = [phone, mac]
+    h.switchingTo = mac.id
+    h.updateSources([SourceDevice(address: [1], name: "Phone", active: false), mac]) // link dropping
+    #expect(h.sources == [phone, mac])
+    #expect(h.switchingTo == mac.id)
+    let done = [SourceDevice(address: [1], name: "Phone", active: false), SourceDevice(address: [2], name: "Mac", active: true)]
+    h.updateSources(done)
+    #expect(h.sources == done)
+    #expect(h.switchingTo == nil)
 }

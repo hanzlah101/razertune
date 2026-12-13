@@ -18,6 +18,9 @@ final class HeadsetManager: NSObject {
     var autoOff: AutoPowerOff?
     /// Phones/computers paired to the headset that it can switch its Bluetooth link to.
     var sources: [SourceDevice] = []
+    /// Device a switch was requested to; set until the headset reports it active (or gives up).
+    var switchingTo: SourceDevice.ID?
+    @ObservationIgnored private var switchTimeout: Task<Void, Never>?
 
     @ObservationIgnored private var central: CBCentralManager?
     @ObservationIgnored private var writeChar: CBCharacteristic?
@@ -74,6 +77,8 @@ final class HeadsetManager: NSObject {
 
     private func resetState() {
         battery = nil; charging = false; eq = nil; gamingMode = nil; autoOff = nil; sources = []
+        switchTimeout?.cancel()
+        switchingTo = nil
         writeChar = nil
         poller?.cancel()
         if let pending { self.pending = nil; pending.cont.resume(returning: nil) }
@@ -100,11 +105,26 @@ final class HeadsetManager: NSObject {
     }
 
     func switchSource(to device: SourceDevice) {
-        guard !device.active else { return }
-        let old = sources
-        sources = sources.map { SourceDevice(address: $0.address, name: $0.name, active: $0.address == device.address) }
-        // The headset then notifies 0x2D as links drop and come back; `apply` re-reads the list.
-        Task { if await send(.quickConnect, device.address) == false { sources = old } }
+        guard !device.active, switchingTo == nil else { return }
+        switchingTo = device.id
+        // Links drop and come back for a few seconds; `updateSources` holds the list still meanwhile.
+        switchTimeout = Task {
+            let accepted = await send(.quickConnect, device.address)
+            if accepted { try? await Task.sleep(for: .seconds(10)) }
+            guard !Task.isCancelled else { return }
+            switchingTo = nil
+            _ = await request(RazerBLE.Command.quickConnect.rawValue)
+        }
+    }
+
+    /// Applies a fresh source list, except mid-switch, where only the confirmed end state is shown.
+    func updateSources(_ list: [SourceDevice]) {
+        if let target = switchingTo {
+            guard list.contains(where: { $0.id == target && $0.active }) else { return }
+            switchingTo = nil
+            switchTimeout?.cancel()
+        }
+        sources = list
     }
 
     private func send(_ cmd: RazerBLE.Command, _ payload: [UInt8]) async -> Bool {
@@ -153,7 +173,7 @@ final class HeadsetManager: NSObject {
         case .autoPowerOff: autoOff = AutoPowerOff(rawValue: v)
         case .quickConnect:
             // A notification carries only the entry that changed; fetch the whole list again.
-            if f.notify { Task { _ = await request(cmd.rawValue) } } else { sources = RazerBLE.parseSources(f.payload) }
+            if f.notify { Task { _ = await request(cmd.rawValue) } } else { updateSources(RazerBLE.parseSources(f.payload)) }
         case .serial: break
         }
     }
