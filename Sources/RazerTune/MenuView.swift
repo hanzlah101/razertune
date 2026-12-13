@@ -10,7 +10,7 @@ struct MenuView: View {
         VStack(alignment: .leading, spacing: 10) {
             // Headset header: plain, with a hairline under it instead of a card.
             VStack(spacing: 0) {
-                status
+                status.padding(.top, -8) // panel edge margin only, no extra row padding
                 Divider()
             }
 
@@ -130,6 +130,7 @@ struct MenuView: View {
                         }
                         .buttonStyle(.borderedProminent)
                     }
+                    .padding(.bottom, -8) // panel edge margin only, no extra row padding
                 }
             }
         }
