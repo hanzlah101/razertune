@@ -130,6 +130,10 @@ struct MenuView: View {
         .padding(12)
         .frame(width: 320)
         .fixedSize(horizontal: false, vertical: true) // size the panel to the content so the bottom margin isn't clipped
+        .onAppear {
+            // No fade when the panel closes; it should vanish instantly like a menu.
+            NSApp.windows.forEach { $0.animationBehavior = .none }
+        }
         .background(Color(nsColor: .windowBackgroundColor).opacity(0.2)) // light tint, keeps the panel blur visible
     }
 
@@ -218,7 +222,7 @@ private struct Card<Content: View>: View {
 
     /// Soft grey a step lighter than the panel in dark mode; the faint `.quinary` grey in light mode.
     private var fill: AnyShapeStyle {
-        scheme == .dark ? AnyShapeStyle(.white.opacity(0.1)) : AnyShapeStyle(.quinary)
+        scheme == .dark ? AnyShapeStyle(.white.opacity(0.14)) : AnyShapeStyle(.quinary)
     }
 
     @ViewBuilder var body: some View {
