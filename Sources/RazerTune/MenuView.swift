@@ -36,7 +36,11 @@ struct MenuView: View {
                 }
             }
 
-            Card { status }
+            // Headset header: plain, with a hairline under it instead of a card.
+            VStack(spacing: 0) {
+                status.padding(.horizontal, 10)
+                Divider()
+            }
 
             if headset.devices.count > 1 {
                 Card {
@@ -222,7 +226,7 @@ private struct Card<Content: View>: View {
 
     /// Soft grey a step lighter than the panel in dark mode; the faint `.quinary` grey in light mode.
     private var fill: AnyShapeStyle {
-        scheme == .dark ? AnyShapeStyle(.white.opacity(0.14)) : AnyShapeStyle(.quinary)
+        scheme == .dark ? AnyShapeStyle(.white.opacity(0.2)) : AnyShapeStyle(.quinary)
     }
 
     @ViewBuilder var body: some View {
