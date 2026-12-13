@@ -35,15 +35,22 @@ struct MenuView: View {
 
             if headset.phase == .ready {
                 if !headset.sources.isEmpty {
-                    Section("Connected To") {
-                        Picker("Connected To", selection: Binding(
-                            get: { headset.sources.first(where: \.active)?.address },
-                            set: { address in if let s = headset.sources.first(where: { $0.address == address }) { headset.switchSource(to: s) } }
-                        )) {
-                            ForEach(headset.sources) { Label($0.name, systemImage: $0.symbol).tag(Optional($0.address)) }
+                    Section("Devices") {
+                        ForEach(headset.sources) { source in
+                            LabeledContent {
+                                if source.active {
+                                    Text("Connected").foregroundStyle(.secondary)
+                                } else {
+                                    Button("Connect") { headset.switchSource(to: source) }
+                                }
+                            } label: {
+                                Label {
+                                    Text(source.name)
+                                } icon: {
+                                    Image(systemName: source.symbol).frame(width: 20) // align names despite icon widths
+                                }
+                            }
                         }
-                        .pickerStyle(.inline)
-                        .labelsHidden()
                     }
                 }
 
@@ -76,11 +83,14 @@ struct MenuView: View {
                 LabeledContent {
                     Button("Quit") { NSApp.terminate(nil) }.keyboardShortcut("q")
                 } label: {
-                    Text(["RazerTune \(updater.current)", headset.firmware.map { "Firmware \($0)" }].compactMap(\.self).joined(separator: " · "))
+                    Text("RazerTune \(updater.current)")
                 }
             }
         }
         .formStyle(.grouped)
+        // Opaque like System Settings; the default see-through panel is unreadable over busy windows.
+        .scrollContentBackground(.hidden)
+        .background(Color(nsColor: .windowBackgroundColor))
         .scrollDisabled(true)
         .fixedSize(horizontal: false, vertical: true)
         .frame(width: 320)

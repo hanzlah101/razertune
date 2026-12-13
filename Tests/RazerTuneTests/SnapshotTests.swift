@@ -16,10 +16,10 @@ func menuRenders(state: String) throws {
         h.eq = .game
         h.gamingMode = true
         h.autoOff = .fifteen
-        h.firmware = "1.2.3"
         h.sources = [
-            SourceDevice(address: [1, 2, 3, 4, 5, 6], name: "iPhone", active: true),
-            SourceDevice(address: [6, 5, 4, 3, 2, 1], name: "MacBook Pro", active: false),
+            SourceDevice(address: [1, 2, 3, 4, 5, 6], name: "Hanzlah’s iPhone", active: true),
+            SourceDevice(address: [6, 5, 4, 3, 2, 1], name: "Hanzlah’s MacBook Air", active: false),
+            SourceDevice(address: [6, 5, 4, 3, 2, 2], name: "Pixel 6", active: false),
         ]
     case "waiting": h.phase = .waiting
     case "update":

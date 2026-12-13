@@ -16,7 +16,6 @@ final class HeadsetManager: NSObject {
     var eq: EQPreset?
     var gamingMode: Bool?
     var autoOff: AutoPowerOff?
-    var firmware: String?
     /// Phones/computers paired to the headset that it can switch its Bluetooth link to.
     var sources: [SourceDevice] = []
 
@@ -74,7 +73,7 @@ final class HeadsetManager: NSObject {
     }
 
     private func resetState() {
-        battery = nil; charging = false; eq = nil; gamingMode = nil; autoOff = nil; firmware = nil; sources = []
+        battery = nil; charging = false; eq = nil; gamingMode = nil; autoOff = nil; sources = []
         writeChar = nil
         poller?.cancel()
         if let pending { self.pending = nil; pending.cont.resume(returning: nil) }
@@ -104,12 +103,8 @@ final class HeadsetManager: NSObject {
         guard !device.active else { return }
         let old = sources
         sources = sources.map { SourceDevice(address: $0.address, name: $0.name, active: $0.address == device.address) }
-        Task {
-            if await send(.quickConnect, device.address) == false { sources = old }
-            // The headset drops and re-establishes links; re-read what it ended up with.
-            try? await Task.sleep(for: .seconds(3))
-            _ = await request(RazerBLE.Command.quickConnect.rawValue)
-        }
+        // The headset then notifies 0x2D as links drop and come back; `apply` re-reads the list.
+        Task { if await send(.quickConnect, device.address) == false { sources = old } }
     }
 
     private func send(_ cmd: RazerBLE.Command, _ payload: [UInt8]) async -> Bool {
@@ -117,7 +112,7 @@ final class HeadsetManager: NSObject {
     }
 
     private func refresh() async {
-        for cmd: RazerBLE.Command in [.battery, .charging, .quickConnect, .presetEQ, .gamingMode, .autoPowerOff, .firmware] {
+        for cmd: RazerBLE.Command in [.battery, .charging, .quickConnect, .presetEQ, .gamingMode, .autoPowerOff] {
             _ = await request(cmd.rawValue)
         }
     }
@@ -152,12 +147,13 @@ final class HeadsetManager: NSObject {
         switch cmd {
         case .battery: battery = Int(v)
         case .charging: charging = v != 0
-        case .presetEQ: eq = EQPreset(rawValue: v)
+        case .presetEQ: eq = EQPreset(reading: v)
         case .gamingMode: gamingMode = v != 0
         case .quickSetting: gamingMode = v == 1
         case .autoPowerOff: autoOff = AutoPowerOff(rawValue: v)
-        case .firmware: firmware = f.payload.map(String.init).joined(separator: ".")
-        case .quickConnect: sources = RazerBLE.parseSources(f.payload)
+        case .quickConnect:
+            // A notification carries only the entry that changed; fetch the whole list again.
+            if f.notify { Task { _ = await request(cmd.rawValue) } } else { sources = RazerBLE.parseSources(f.payload) }
         case .serial: break
         }
     }
@@ -244,7 +240,7 @@ extension HeadsetManager: @preconcurrency CBPeripheralDelegate {
     func peripheral(_ p: CBPeripheral, didUpdateValueFor ch: CBCharacteristic, error: Error?) {
         guard let data = ch.value, let frame = RazerBLE.parse(data) else { return }
         apply(frame)
-        if let pending, pending.cmd == frame.cmd {
+        if !frame.notify, let pending, pending.cmd == frame.cmd {
             self.pending = nil
             pending.cont.resume(returning: frame)
         }

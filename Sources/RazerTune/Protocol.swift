@@ -14,7 +14,6 @@ enum RazerBLE {
 
     enum Command: UInt8 {
         case serial = 0x00
-        case firmware = 0x02
         case presetEQ = 0x13
         case gamingMode = 0x14
         case battery = 0x21
@@ -35,6 +34,8 @@ enum RazerBLE {
         let cmd: UInt8
         let ok: Bool
         let payload: [UInt8]
+        /// Unsolicited (status 2): the headset changed on its own, not a reply to us.
+        var notify = false
     }
 
     /// Returns nil for anything that is not a well-formed frame.
@@ -45,7 +46,7 @@ enum RazerBLE {
         let isSet = b[0] & 0x80 != 0
         // SET: device answers with result code 0 = OK. GET/notification: status 1 or 2.
         let ok = isSet ? (b[1] == 1 && payload.first == 0) : (b[1] == 1 || b[1] == 2)
-        return Frame(cmd: b[0], ok: ok, payload: payload)
+        return Frame(cmd: b[0], ok: ok, payload: payload, notify: b[1] == 2)
     }
 }
 
@@ -58,49 +59,49 @@ struct SourceDevice: Hashable, Identifiable {
 
     var symbol: String {
         let n = name.lowercased()
-        if n.contains("iphone") || n.contains("phone") || n.contains("galaxy") || n.contains("pixel") { return "iphone" }
         if n.contains("ipad") || n.contains("tab") { return "ipad" }
-        if n.contains("mac") || n.contains("book") || n.contains("laptop") { return "laptopcomputer" }
+        if n.contains("book") || n.contains("laptop") { return "laptopcomputer" }
+        if n.contains("imac") || n.contains("mac") || n.contains("pc") || n.contains("desktop") { return "desktopcomputer" }
         if n.contains("tv") { return "tv" }
-        return "desktopcomputer"
+        return "iphone" // phones are the usual source, and their names vary most
     }
 }
 
 extension RazerBLE {
-    /// Quick-connect list: [count] then per device [active, addr×6, nameLen, name…].
+    /// Quick-connect list, one entry after another (verified on Barracuda X fw 1.7):
+    /// [entryLen, state, addr×6, name…, 0x00], entryLen counting from `state`.
+    /// state: 0 = paired only, 1 = connected, 3 = just switched to.
     static func parseSources(_ p: [UInt8]) -> [SourceDevice] {
-        guard let count = p.first else { return [] }
         var out: [SourceDevice] = []
-        var i = 1
-        for _ in 0..<count {
-            guard i + 8 <= p.count else { break }
-            let len = Int(p[i + 7])
-            guard i + 8 + len <= p.count else { break }
-            let name = String(decoding: p[(i + 8)..<(i + 8 + len)], as: UTF8.self)
-            out.append(SourceDevice(address: Array(p[(i + 1)..<(i + 7)]), name: name, active: p[i] != 0))
-            i += 8 + len
+        var i = 0
+        while i + 8 <= p.count {
+            let end = i + 1 + Int(p[i])
+            guard end <= p.count, end >= i + 8 else { break }
+            let name = String(decoding: p[(i + 8)..<end].prefix { $0 != 0 }, as: UTF8.self)
+            out.append(SourceDevice(address: Array(p[(i + 2)..<(i + 8)]), name: name, active: p[i + 1] != 0))
+            i = end
         }
         return out
     }
 }
 
-enum EQPreset:UInt8, CaseIterable, Identifiable {
+/// Raw value is what SET (0x93) takes. GET (0x13) answers 0/7/8/9/0xFF instead.
+enum EQPreset: UInt8, CaseIterable, Identifiable {
     case `default` = 0, game, music, movie
+    case custom = 0xFF
     var id: UInt8 { rawValue }
+
+    init?(reading v: UInt8) {
+        self.init(rawValue: (7...9).contains(v) ? v - 6 : v)
+    }
+
     var title: String {
         switch self {
         case .default: "Default"
         case .game: "Game"
         case .music: "Music"
         case .movie: "Movie"
-        }
-    }
-    var symbol: String {
-        switch self {
-        case .default: "waveform"
-        case .game: "gamecontroller"
-        case .music: "music.note"
-        case .movie: "film"
+        case .custom: "Custom"
         }
     }
 }
